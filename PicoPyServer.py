@@ -18,7 +18,7 @@ import tango
 from tango import AttrQuality, AttrWriteType, DispLevel, DevState
 from tango.server import attribute, command
 
-from TangoServerPrototype import TangoServerPrototype
+from TangoServerPrototype import TangoServerPrototype, thread_safe_per_instance
 from log_exception import log_exception
 from TangoUtils import split_attribute_name
 
@@ -62,8 +62,10 @@ class PicoPyServerError(Exception):
     pass
 
 
+@thread_safe_per_instance
 class PicoPyServer(TangoServerPrototype):
-    server_version_value = '5.2'
+    server_version_value = '6.0'
+    # v6.0 tread safe for each procerure call
     server_name_value = 'PicoLog1000 series Tango device server'
     device_list = []
     default_config = {'channel_record_time_us': 100000, 'points_per_channel': 1000, 'channels': '[1]'}
