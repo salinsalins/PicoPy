@@ -62,6 +62,8 @@ class PicoLog1000:
         self.overflow = 0
         self.trigger = 0
         self.info = {}
+        self.max_channels = 16
+        self.bits = 12
         #
         self.recording_start_time = 0.0
         self.recording_end_time = 0.0
@@ -84,9 +86,22 @@ class PicoLog1000:
             max_count = ctypes.c_uint16(0)
             self.last_status = pl1000.pl1000MaxValue(self.handle, ctypes.byref(max_count))
             assert_pico_ok(self.last_status)
+            self.opened = True
+            self.get_info()
+            # assert_pico_ok(self.last_status)
             self.max_adc = max_count.value
             self.scale = self.range / self.max_adc
-            self.opened = True
+            try:
+                self.device_type_str = self.info['PICO_VARIANT_INFO']
+                self.max_channels = int(self.device_type_str[-2:])
+            except:
+                self.logger.info('Cannot determine number of channels, 16 will be set')
+                self.max_channels = 16
+            try:
+                self.bits = int(self.device_type_str[-4:-2])
+            except:
+                self.logger.info('Cannot determine number of bits, 12 will be set')
+                self.bits = 12
             self.logger.debug('PicoLog: Device has been opened')
         except:
             self.opened = False
@@ -158,7 +173,7 @@ class PicoLog1000:
     def get_max_value(self):
         self.assert_open()
         result = ctypes.c_uint16(0)
-        self.last_status = pl1000.pl1000GetSingle(self.handle, ctypes.byref(result))
+        self.last_status = pl1000.pl1000MaxValue(self.handle, ctypes.byref(result))
         assert_pico_ok(self.last_status)
         return result.value
 
@@ -198,35 +213,36 @@ class PicoLog1000:
         return flag, n_channels, points_per_channel, total_record_time
 
     def set_timing(self, channels: list, channel_points: int, channel_record_us: int):
+        try:
+            channels = [int(v) for v in channels]
+            cp = int(channel_points)
+            cr = int(channel_record_us)
+        except:
+            self.logger.error('Wrong parameters for set_timing')
+            return channels, channel_points, channel_record_us
         nc = len(channels)
-        cp = int(channel_points)
-        cr = int(channel_record_us)
-        if nc <= 0:
+        if nc <= 0 or nc > 16:
             self.logger.error('Cannot be 0 or less channels')
-            nc = None
-            self.logger.debug('\nReturned %s %s %s', nc, cp, cr)
-            return nc, cp, cr
-        total_points = int(nc * cp)
+            return None, cp, cr
+        total_points = nc * cp
         if total_points > MAX_CAPTURE_SIZE:
-            self.logger.warning('Too many points requested - truncated to %s' % MAX_CAPTURE_SIZE)
             cp = MAX_CAPTURE_SIZE // nc
-            total_points = int(nc * cp)
-            self.logger.debug('\nTotal points corrected %s', total_points)
-        interval = float(cr) / nc
-        if (total_points <= US_LIMIT and interval < 1.0) or (total_points > US_LIMIT and interval < 10.0):
+            total_points = nc * cp
+            self.logger.warning('Too many points requested - truncated to %s' % total_points)
+        interval = cr // total_points
+        cr = total_points * interval
+        if (total_points <= US_LIMIT and interval < 1) or (total_points > US_LIMIT and interval < 10):
             if total_points <= US_LIMIT:
-                interval = 1.
+                interval = 1
             else:
-                interval = 10.
+                interval = 10
             self.logger.warning('Requested recording is too fast - interval corrected to %s us', interval)
-            cr = int(total_points * interval)
-            self.logger.debug('\nRecord time correrced %s', cr)
+            cr = total_points * interval
+        self.logger.debug('Correrced value of parameters nc=%s cp=%s cr=%s', nc, cp, cr)
         self.assert_open()
         cnls = (ctypes.c_int16 * nc)()
         for i in range(nc):
-            v = int(channels[i])
-            channels[i] = v
-            cnls[i] = v
+            cnls[i] = channels[i]
         t_us = ctypes.c_uint32(cr)
         n = ctypes.c_uint32(cp)
         self.last_status = pl1000.pl1000SetInterval(self.handle, ctypes.byref(t_us),
@@ -243,8 +259,8 @@ class PicoLog1000:
             self.logger.warning('PicoLog: channel record time corrected from %s to %s us',
                                 cr, self.record_us)
             cr = t_us.value
-        self.sampling = self.record_us / self.points / 1000.0
-        self.logger.debug('\nPicoLog Timing: %s channels %s; \nsampling %s mks; %s points; record duration %s mks',
+        self.sampling = self.record_us / self.points
+        self.logger.debug('\n             PicoLog Timing: %s channels %s; \n             sampling %s mks; %s points; record duration %s mks',
                           len(self.channels), self.channels, self.sampling, self.points, self.record_us)
         # create and fill arrays for data and timing
         self.data = np.empty((len(self.channels), self.points), dtype=np.uint16, order='F')
@@ -396,7 +412,7 @@ class PicoLog1000:
         self.reconnect_count -= 1
         if self.reconnect_count > 0:
             return
-        if time.time() - self.reconnect_timeout >= 0.0:
+        if time.time() - self.reconnect_timeout < 0.0:
             return
         try:
             status1 = pl1000.pl1000Stop(self.handle)
@@ -458,7 +474,7 @@ class PicoLog1000:
 if __name__ == "__main__":
     pl = PicoLog1000()
     pl.open()
-    channel_points = 10000
+    channel_points = 1000
     channel_record_us = 200000
     pl.set_timing([1, 2, 3, 4], channel_points, channel_record_us)
     pl.set_trigger(0, 1, 0, threshold=1024, delay_percent=-50.0)

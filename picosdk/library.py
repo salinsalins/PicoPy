@@ -76,9 +76,12 @@ class Library(object):
                 if os.path.isfile(lp):
                     library_path = lp
         if library_path is None:
+            lp = "c:\\Program Files\\Pico Technology\\PicoLog\\pl1000.dll" 
+            if os.path.isfile(lp):
+                library_path = lp
+        if library_path is None:
             env_var_name = "PATH" if sys.platform == 'win32' else "LD_LIBRARY_PATH"
             raise CannotFindPicoSDKError("PicoSDK (%s) not found, check %s" % (self.name, env_var_name))
-
         try:
             if sys.platform == 'win32':
                 from ctypes import WinDLL

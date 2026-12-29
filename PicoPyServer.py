@@ -29,23 +29,12 @@ from PicoLog1000 import *
 # except:
     # pass
 
-def list_from_str(input_str):
-    try:
-        result = json.loads(input_str)
-        if not isinstance(result, list):
-            return []
-        return result[:16]
-    except KeyboardInterrupt:
-        raise
-    except:
-        return []
-
 
 def empty_array(xy='y'):
     if xy == 'y':
         return numpy.zeros(0, dtype=numpy.uint16)
     else:
-        return numpy.zeros(0, dtype=np.float32)
+        return numpy.zeros(0, dtype=numpy.float32)
 
 
 def name_from_number(n: int, xy='y'):
@@ -57,6 +46,23 @@ MAX_ADC_VALUE = 4095
 MAX_ADC_CHANNELS = 16
 DEFAULT_RECORD_US = 1000
 RECONNECT_WAIT = 5.0
+
+def list_from_str(input_str, max_channels=MAX_ADC_CHANNELS):
+    try:
+        raw = json.loads(input_str)
+    except (TypeError, ValueError):
+        return []
+    if not isinstance(raw, list):
+        return []
+    channels = []
+    seen = set()
+    for item in raw:
+        if isinstance(item, int) and not isinstance(item, bool) and 1 <= item <= max_channels:
+            if item not in seen:
+                seen.add(item)
+                channels.append(item)
+    return channels
+
 
 class PicoPyServerError(Exception):
     pass
@@ -150,7 +156,7 @@ class PicoPyServer(TangoServerPrototype):
                          display_level=DispLevel.OPERATOR,
                          access=AttrWriteType.READ_WRITE,
                          unit="", format="%s",
-                         doc='Channels list - json format string like "[1, 2, 5]')
+                         doc='Channels list - json format string like "[1, 2, 5]"')
 
     start_time = attribute(label="start_time", dtype=float,
                            display_level=DispLevel.OPERATOR,
@@ -316,7 +322,6 @@ class PicoPyServer(TangoServerPrototype):
     # region X channels
     # channels for ADC count times [ms]  --  32-bit floats
     chanx01 = attribute(label="Channel_01_times", dtype=[numpy.float32],
-                        min_value=0.0,
                         max_dim_x=MAX_DATA_ARRAY_SIZE,
                         max_dim_y=0,
                         display_level=DispLevel.OPERATOR,
@@ -324,7 +329,6 @@ class PicoPyServer(TangoServerPrototype):
                         unit="ms", format="%5.3f",
                         doc="Times for channel 01 counts. 32 bit floats in ms")
     chanx02 = attribute(label="Channel_02_times", dtype=[numpy.float32],
-                        min_value=0.0,
                         max_dim_x=MAX_DATA_ARRAY_SIZE,
                         max_dim_y=0,
                         display_level=DispLevel.OPERATOR,
@@ -332,7 +336,6 @@ class PicoPyServer(TangoServerPrototype):
                         unit="ms", format="%5.3f",
                         doc="Times for channel 02 counts. 32 bit floats in ms")
     chanx03 = attribute(label="Channel_03_times", dtype=[numpy.float32],
-                        min_value=0.0,
                         max_dim_x=MAX_DATA_ARRAY_SIZE,
                         max_dim_y=0,
                         display_level=DispLevel.OPERATOR,
@@ -340,7 +343,6 @@ class PicoPyServer(TangoServerPrototype):
                         unit="ms", format="%5.3f",
                         doc="Times for channel 03 counts. 32 bit floats in ms")
     chanx04 = attribute(label="Channel_04_times", dtype=[numpy.float32],
-                        min_value=0.0,
                         max_dim_x=MAX_DATA_ARRAY_SIZE,
                         max_dim_y=0,
                         display_level=DispLevel.OPERATOR,
@@ -348,7 +350,6 @@ class PicoPyServer(TangoServerPrototype):
                         unit="ms", format="%5.3f",
                         doc="Times for channel 04 counts. 32 bit floats in ms")
     chanx05 = attribute(label="Channel_05_times", dtype=[numpy.float32],
-                        min_value=0.0,
                         max_dim_x=MAX_DATA_ARRAY_SIZE,
                         max_dim_y=0,
                         display_level=DispLevel.OPERATOR,
@@ -356,7 +357,6 @@ class PicoPyServer(TangoServerPrototype):
                         unit="ms", format="%5.3f",
                         doc="Times for channel 05 counts. 32 bit floats in ms")
     chanx06 = attribute(label="Channel_06_times", dtype=[numpy.float32],
-                        min_value=0.0,
                         max_dim_x=MAX_DATA_ARRAY_SIZE,
                         max_dim_y=0,
                         display_level=DispLevel.OPERATOR,
@@ -364,7 +364,6 @@ class PicoPyServer(TangoServerPrototype):
                         unit="ms", format="%5.3f",
                         doc="Times for channel 06 counts. 32 bit floats in ms")
     chanx07 = attribute(label="Channel_07_times", dtype=[numpy.float32],
-                        min_value=0.0,
                         max_dim_x=MAX_DATA_ARRAY_SIZE,
                         max_dim_y=0,
                         display_level=DispLevel.OPERATOR,
@@ -372,7 +371,6 @@ class PicoPyServer(TangoServerPrototype):
                         unit="ms", format="%5.3f",
                         doc="Times for channel 07 counts. 32 bit floats in ms")
     chanx08 = attribute(label="Channel_08_times", dtype=[numpy.float32],
-                        min_value=0.0,
                         max_dim_x=MAX_DATA_ARRAY_SIZE,
                         max_dim_y=0,
                         display_level=DispLevel.OPERATOR,
@@ -380,7 +378,6 @@ class PicoPyServer(TangoServerPrototype):
                         unit="ms", format="%5.3f",
                         doc="Times for channel 08 counts. 32 bit floats in ms")
     chanx09 = attribute(label="Channel_09_times", dtype=[numpy.float32],
-                        min_value=0.0,
                         max_dim_x=MAX_DATA_ARRAY_SIZE,
                         max_dim_y=0,
                         display_level=DispLevel.OPERATOR,
@@ -388,7 +385,6 @@ class PicoPyServer(TangoServerPrototype):
                         unit="ms", format="%5.3f",
                         doc="Times for channel 09 counts. 32 bit floats in ms")
     chanx10 = attribute(label="Channel_10_times", dtype=[numpy.float32],
-                        min_value=0.0,
                         max_dim_x=MAX_DATA_ARRAY_SIZE,
                         max_dim_y=0,
                         display_level=DispLevel.OPERATOR,
@@ -396,7 +392,6 @@ class PicoPyServer(TangoServerPrototype):
                         unit="ms", format="%5.3f",
                         doc="Times for channel 10 counts. 32 bit floats in ms")
     chanx11 = attribute(label="Channel_11_times", dtype=[numpy.float32],
-                        min_value=0.0,
                         max_dim_x=MAX_DATA_ARRAY_SIZE,
                         max_dim_y=0,
                         display_level=DispLevel.OPERATOR,
@@ -404,7 +399,6 @@ class PicoPyServer(TangoServerPrototype):
                         unit="ms", format="%5.3f",
                         doc="Times for channel 11 counts. 32 bit floats in ms")
     chanx12 = attribute(label="Channel_12_times", dtype=[numpy.float32],
-                        min_value=0.0,
                         max_dim_x=MAX_DATA_ARRAY_SIZE,
                         max_dim_y=0,
                         display_level=DispLevel.OPERATOR,
@@ -412,7 +406,6 @@ class PicoPyServer(TangoServerPrototype):
                         unit="ms", format="%5.3f",
                         doc="Times for channel 12 counts. 32 bit floats in ms")
     chanx13 = attribute(label="Channel_13_times", dtype=[numpy.float32],
-                        min_value=0.0,
                         max_dim_x=MAX_DATA_ARRAY_SIZE,
                         max_dim_y=0,
                         display_level=DispLevel.OPERATOR,
@@ -420,7 +413,6 @@ class PicoPyServer(TangoServerPrototype):
                         unit="ms", format="%5.3f",
                         doc="Times for channel 13 counts. 32 bit floats in ms")
     chanx14 = attribute(label="Channel_14_times", dtype=[numpy.float32],
-                        min_value=0.0,
                         max_dim_x=MAX_DATA_ARRAY_SIZE,
                         max_dim_y=0,
                         display_level=DispLevel.OPERATOR,
@@ -428,7 +420,6 @@ class PicoPyServer(TangoServerPrototype):
                         unit="ms", format="%5.3f",
                         doc="Times for channel 14 counts. 32 bit floats in ms")
     chanx15 = attribute(label="Channel_15_times", dtype=[numpy.float32],
-                        min_value=0.0,
                         max_dim_x=MAX_DATA_ARRAY_SIZE,
                         max_dim_y=0,
                         display_level=DispLevel.OPERATOR,
@@ -436,7 +427,6 @@ class PicoPyServer(TangoServerPrototype):
                         unit="ms", format="%5.3f",
                         doc="Times for channel 15 counts. 32 bit floats in ms")
     chanx16 = attribute(label="Channel_16_times", dtype=[numpy.float32],
-                        min_value=0.0,
                         max_dim_x=MAX_DATA_ARRAY_SIZE,
                         max_dim_y=0,
                         display_level=DispLevel.OPERATOR,
@@ -460,7 +450,6 @@ class PicoPyServer(TangoServerPrototype):
     times = attribute(label="times", dtype=[[numpy.float32]],
                       max_dim_y=MAX_ADC_CHANNELS,
                       max_dim_x=MAX_DATA_ARRAY_SIZE,
-                      min_value=0.0,
                       display_level=DispLevel.EXPERT,
                       access=AttrWriteType.READ,
                       unit="ms", format="%f",
@@ -470,7 +459,7 @@ class PicoPyServer(TangoServerPrototype):
         
         # if "debugpy" in sys.modules: debugpy.debug_this_thread()
         
-        self.picolog = PicoLog1000()
+        #self.picolog = PicoLog1000()
         self.device_type_str = "Unknown PicoLog device"
         self.device_name = ''
         self.time_shift_value = ''
@@ -522,21 +511,21 @@ class PicoPyServer(TangoServerPrototype):
             except KeyboardInterrupt:
                 raise
             except:
-                self.logger.info('Cannot determine number of channels, 16 will be set')
+                self.info('Cannot determine number of channels, 16 will be set')
                 self.max_channels = 16
             try:
                 self.bits = int(self.device_type_str[-4:-2])
             except KeyboardInterrupt:
                 raise
             except:
-                self.logger.info('Cannot determine number of bits, 12 will be set')
+                self.info('Cannot determine number of bits, 12 will be set')
                 self.bits = 12
             self.max_adc = 2 ** self.bits
             self.read_config_from_properties()
             self.apply_config()
             self.init_result = None
             msg = '%s %s has been initialized' % (self.device_name, self.device_type_str)
-            self.logger.info(msg)
+            self.info(msg)
             self.set_state(DevState.STANDBY)
             self.set_status('PicoLog has been initialized successfully')
         except Exception as ex:
@@ -565,7 +554,7 @@ class PicoPyServer(TangoServerPrototype):
         self.set_state(DevState.DISABLE)
         self.set_status('PicoLog has been deleted')
         msg = '%s PicoLog has been deleted' % self.device_name
-        self.logger.info(msg)
+        self.info(msg)
 
     # ***********************************************************
     #   Attribute R/W functions
@@ -595,16 +584,16 @@ class PicoPyServer(TangoServerPrototype):
                 value = result.value
                 t_a = result.time.totime()
                 deltat = t_a - (t_0 + t_1)/2.
-                self.logger.debug(f'Form attribute {self.time_shift_value}: value {value} time: {t_a} reading time: {t_1 - t_0} deltat: {deltat}')
-                self.logger.debug(f'Clock difference  {deltat * 1e3} ms')
+                self.debug(f'From attribute {self.time_shift_value}: value {value} time: {t_a} reading time: {t_1 - t_0} deltat: {deltat}')
+                self.debug(f'Clock difference  {deltat * 1e3} ms')
                 fvalue = self.picolog.recording_end_time - float(value) - self.picolog.record_us * 1e-6 + deltat
                 if abs(fvalue) < 3.6e3:
                     self.time_shift_time = fvalue * 1000. # convert to ms
                 else:
-                    self.logger.debug(f'Correction time too big {fvalue}')
+                    self.debug(f'Correction time too big {fvalue}')
             except:
-                log_exception('Wrong format for time_shift or device is unreadble')
-        # self.logger.debug(f'time shift time {self.time_shift_time} {self.picolog.record_us * 1e-6} {fvalue}')
+                log_exception('Wrong format for time_shift or device is unreadable')
+        # self.debug(f'time shift time {self.time_shift_time} {self.picolog.record_us * 1e-6} {fvalue}')
         return str(self.time_shift_time)
 
     def write_time_shift(self, value):
@@ -660,7 +649,7 @@ class PicoPyServer(TangoServerPrototype):
     def write_channel_record_time_us(self, value):
         last = self.config.get('channel_record_time_us', 1000000)
         if self.record_initiated:
-            self.logger.info('Writing forbidden till the end of recording')
+            self.info('Writing forbidden till the end of recording')
             self.channel_record_time_us.set_write_value(last)
             self.set_status('Writing forbidden till the end of recording')
             return
@@ -680,7 +669,7 @@ class PicoPyServer(TangoServerPrototype):
     def write_points_per_channel(self, value):
         last = self.config.get('points_per_channel', 1000)
         if self.record_initiated:
-            self.logger.info('Writing forbidden till the end of recording')
+            self.info('Writing forbidden till the end of recording')
             self.points_per_channel.set_write_value(last)
             self.set_status('Writing forbidden till the end of recording')
             return
@@ -699,19 +688,20 @@ class PicoPyServer(TangoServerPrototype):
 
     def write_channels(self, value):
         last = self.config.get('channels', '[1]')
+        channels_list = list_from_str(str(value))[:self.max_channels]
+        if len(channels_list) <= 0:
+            self.warning('Channels list empty. Record declined')
+            self.channels.set_write_value(last)
+            return
         if self.record_initiated:
-            self.logger.info('Writing forbidden till the end of recording')
+            self.info('Writing forbidden till the end of recording')
             self.channels.set_write_value(last)
             self.set_status('Writing forbidden till the end of recording')
             return
         try:
-            last = list_from_str(self.config['channels'])
-            channels_list = list_from_str(str(value))[:self.max_channels]
             self.config['channels'] = str(channels_list)
-            # if len(last) != len(channels_list):
-            #     # correctly add/remove to preserve record length
-            #     pass
             self.set_sampling()
+            self.channels.set_write_value(self.config['channels'])
         except KeyboardInterrupt:
             raise
         except:
@@ -736,18 +726,18 @@ class PicoPyServer(TangoServerPrototype):
         channel_name = name_from_number(channel, xy)
         if not hasattr(self, channel_name):
             msg = '%s Read for unknown channel %s' % (self.device_name, channel_name)
-            self.logger.info(msg)
+            self.info(msg)
             return empty_array(xy)
         channel_attribute = getattr(self, channel_name)
         if channel not in self.picolog.channels:
             channel_attribute.set_quality(AttrQuality.ATTR_INVALID)
             msg = '%s Channel %s is not set for measurements' % (self.device_name, channel_name)
-            self.logger.info(msg)
+            self.info(msg)
             return empty_array(xy)
         if not self.read_data_ready():
             channel_attribute.set_quality(AttrQuality.ATTR_INVALID)
             msg = '%s Data is not ready for %s' % (self.device_name, channel_name)
-            self.logger.info(msg)
+            self.info(msg)
             return empty_array(xy)
         channel_index = self.picolog.channels.index(channel)
         if 'x' == xy[0].lower():
@@ -757,7 +747,7 @@ class PicoPyServer(TangoServerPrototype):
             data = self.picolog.times[channel_index, :] + (trigger_offset + float(self.read_time_shift())) 
         else:
             data = self.picolog.data[channel_index, :]
-        self.logger.debug('%s Reading %s %s', self.device_name, channel_name, data.shape)
+        self.debug('%s Reading %s %s', self.device_name, channel_name, data.shape)
         channel_attribute.set_quality(AttrQuality.ATTR_VALID)
         return data
 
@@ -863,25 +853,25 @@ class PicoPyServer(TangoServerPrototype):
 
     def read_raw_data(self):
         if self.data_ready_value:
-            self.logger.debug('%s Reading raw_data %s', self.device_name, self.picolog.data.shape)
+            self.debug('%s Reading raw_data %s', self.device_name, self.picolog.data.shape)
             self.raw_data.set_quality(AttrQuality.ATTR_VALID)
             return self.picolog.data
         else:
             msg = '%s Data is not ready' % self.device_name
-            self.logger.warning(msg)
+            self.warning(msg)
             self.raw_data.set_quality(AttrQuality.ATTR_INVALID)
-            return numpy.zeros(0, dtype=numpy.uint16)
+            return numpy.zeros((0, 0), dtype=numpy.uint16)
 
     def read_times(self):
         if self.data_ready_value:
-            self.logger.debug('%s Reading time array %s', self.device_name, self.picolog.times.shape)
+            self.debug('%s Reading time array %s', self.device_name, self.picolog.times.shape)
             self.times.set_quality(AttrQuality.ATTR_VALID)
             return self.picolog.times
         else:
             self.times.set_quality(AttrQuality.ATTR_INVALID)
             msg = '%s Times array is not ready' % self.device_name
-            self.logger.warning(msg)
-            return numpy.zeros(0, dtype=numpy.uint16)
+            self.warning(msg)
+            return numpy.zeros((0, 0), dtype=numpy.float32)
 
     # ***********************************************************
     #   Commands
@@ -910,16 +900,15 @@ class PicoPyServer(TangoServerPrototype):
             if value > 0:
                 if self.record_initiated:
                     msg = '%s Can not start - record in progress' % self.device_name
-                    self.logger.info(msg)
+                    self.info(msg)
                     return False
             self.picolog.start_recording()
             self.record_initiated = True
             self.data_ready_value = False
-            self.stop_time = 0.0
             self.set_state(DevState.RUNNING)
             self.set_status('Recording is in progress')
             msg = '%s Recording started' % self.device_name
-            self.logger.info(msg)
+            self.info(msg)
             return True
         except KeyboardInterrupt:
             raise
@@ -933,7 +922,7 @@ class PicoPyServer(TangoServerPrototype):
     @command(dtype_in=None, dtype_out=bool)
     def start_recording(self):
         if self.record_initiated:
-            self.logger.info("Start recoding refused - Record in progress")
+            self.info("Start recording refused - Record in progress")
             return False
         self.apply_config()
         # self.stop_recording()
@@ -957,7 +946,7 @@ class PicoPyServer(TangoServerPrototype):
             self.picolog.stop()
             self.set_state(DevState.STANDBY)
             self.set_status('Recording has been stopped')
-            self.logger.info('%s Recording has been stopped' % self.device_name)
+            self.info('%s Recording has been stopped' % self.device_name)
         except KeyboardInterrupt:
             raise
         except:
@@ -977,7 +966,7 @@ class PicoPyServer(TangoServerPrototype):
             if status == 'PICO_OK' or status == 'PICO_BUSY':
                 return True
             if status == 'PICO_NOT_RESPONDING' or status == 'PICO_NOT_FOUND':
-                self.logger.info('Picolog disconnected')
+                self.info('Picolog disconnected')
                 self.picolog.opened = False
                 self.record_initiated = False
                 self.data_ready_value = False
@@ -985,7 +974,7 @@ class PicoPyServer(TangoServerPrototype):
                 if not self.picolog.opened:
                     raise PicoPyServerError('Can not open Picolog')
                 return True
-            self.logger.info('Picolog returned %s ' % status)
+            self.info('Picolog returned %s ' % status)
             if status == 'PICO_INVALID_PARAMETER':
                 return True
             if status == 'PICO_DRIVER_FUNCTION':
@@ -1099,7 +1088,7 @@ class PicoPyServer(TangoServerPrototype):
                 self.picolog.read()
                 self.record_initiated = False
                 self.data_ready_value = True
-                self.logger.info('%s Data has been red' % self.device_name)
+                self.info('%s Data has been read' % self.device_name)
                 self.set_state(DevState.STANDBY)
                 self.set_status('Data is ready')
                 return None
@@ -1108,21 +1097,21 @@ class PicoPyServer(TangoServerPrototype):
             raise
         except:
             self.record_initiated = False
-            self.set_state(DevState.Fault)
+            self.set_state(DevState.FAULT)
             self.set_status('Data read error')
             log_exception(self, '%s Reading data error' % self.device_name, level=logging.WARNING)
             return None
 
     def reconnect(self):
         if not self.reconnect_enabled:
-            self.logger.info('Reconnection disabled')
+            self.debug('Reconnection disabled')
             return
         # self.reconnect_count -= 1
         # if self.reconnect_count > 0:
             # return
         if time.time() - self.reconnect_timeout <= 0.0:
             return
-        self.logger.debug('Reconnecting ...')
+        self.debug('Reconnecting ...')
         # self.reconnect_count = 3
         self.reconnect_timeout = time.time() + RECONNECT_WAIT
         self.delete_device()
@@ -1130,20 +1119,22 @@ class PicoPyServer(TangoServerPrototype):
         if self.picolog.opened:
             self.set_state(DevState.STANDBY)
             self.set_status('Reconnected successfully')
-            self.logger.info('Reconnected successfully')
+            self.info('Reconnected successfully')
         else:
             self.set_state(DevState.FAULT)
             self.set_status('Reconnection Error')
-            self.logger.warning('Reconnection Error')
+            self.warning('Reconnection Error')
 
 
 def looping():
     global t0
     time.sleep(0.010)
+    check_open = (time.time() - t0) > 1.0
+    if check_open:
+        t0 = time.time()
     for dev in PicoPyServer.device_list:
         time.sleep(0.001)
-        if time.time() - t0 > 1.0:
-            t0 = time.time()
+        if check_open:
             try:
                 dev.assert_picolog_open()
             except:
@@ -1156,7 +1147,7 @@ def looping():
                     dev.logger.info(msg)
             except KeyboardInterrupt:
                 raise
-            except:
+            except Exception:
                 log_exception(dev.logger, '%s Reading data error' % dev.device_name, level=logging.WARNING)
         # if not dev.tango_logging:
         #     dev.configure_tango_logging()
