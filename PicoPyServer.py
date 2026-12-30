@@ -48,6 +48,7 @@ DEFAULT_RECORD_US = 1000
 RECONNECT_WAIT = 5.0
 
 def list_from_str(input_str, max_channels=MAX_ADC_CHANNELS):
+    max_items = 16
     try:
         raw = json.loads(input_str)
     except (TypeError, ValueError):
@@ -55,12 +56,14 @@ def list_from_str(input_str, max_channels=MAX_ADC_CHANNELS):
     if not isinstance(raw, list):
         return []
     channels = []
-    seen = set()
     for item in raw:
-        if isinstance(item, int) and not isinstance(item, bool) and 1 <= item <= max_channels:
-            if item not in seen:
-                seen.add(item)
-                channels.append(item)
+        try:
+            ival = int(item)
+            if not isinstance(item, bool) and 1 <= ival <= max_channels:
+                if len(channels) <= max_items:
+                    channels.append(item)
+        except:
+            pass 
     return channels
 
 

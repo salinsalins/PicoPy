@@ -86,23 +86,20 @@ class PicoLog1000:
             max_count = ctypes.c_uint16(0)
             self.last_status = pl1000.pl1000MaxValue(self.handle, ctypes.byref(max_count))
             assert_pico_ok(self.last_status)
+            self.max_adc = max_count.value
+            self.scale = self.range / self.max_adc
             self.opened = True
             self.get_info()
             # assert_pico_ok(self.last_status)
-            self.max_adc = max_count.value
-            self.scale = self.range / self.max_adc
+            self.device_type_str = self.info.get('PICO_VARIANT_INFO', '')
+            self.max_channels = 16
+            self.bits = 12
             try:
-                self.device_type_str = self.info['PICO_VARIANT_INFO']
                 self.max_channels = int(self.device_type_str[-2:])
-            except:
-                self.logger.info('Cannot determine number of channels, 16 will be set')
-                self.max_channels = 16
-            try:
                 self.bits = int(self.device_type_str[-4:-2])
             except:
-                self.logger.info('Cannot determine number of bits, 12 will be set')
-                self.bits = 12
-            self.logger.debug('PicoLog: Device has been opened')
+                self.logger.warning('PicoLog: Device type unknown %s', self.device_type_str)
+            self.logger.info('PicoLog: %s has been opened', self.device_type_str)
         except:
             self.opened = False
             log_exception('Can not open picolog', exc_info=False)
@@ -273,6 +270,60 @@ class PicoLog1000:
         self.t = None
         return nc, cp, cr
 
+    def set_timing_2(self, channels: list, points_per_channel: int, sampling_mks: int):
+        try:
+            channels = [int(v) for v in channels]
+            ppc = int(points_per_channel)
+            sm = int(sampling_mks)
+        except:
+            self.logger.error('Wrong parameters for set_timing')
+            return False
+        nc = len(channels)
+        if nc <= 0 or nc > 16:
+            self.logger.error('Incorrect number of channels')
+            return False
+        total_points = nc * ppc
+        if total_points > MAX_CAPTURE_SIZE:
+            ppc = MAX_CAPTURE_SIZE // nc
+            total_points = nc * ppc
+            self.logger.warning('Too many record points - truncated to %s' % total_points)
+        if (total_points <= US_LIMIT and sm < 1) or (total_points > US_LIMIT and sm < 10):
+            if total_points <= US_LIMIT:
+                sm = 1
+            else:
+                sm = 10
+            self.logger.warning('Requested recording is too fast - sampling corrected to %s mks', sm)
+        record_time_mks = total_points * sm
+        cnls = (ctypes.c_int16 * nc)()
+        for i in range(nc):
+            cnls[i] = channels[i]
+        t = ctypes.c_uint32(record_time_mks)
+        n = ctypes.c_uint32(ppc)
+        self.assert_open()
+        self.last_status = pl1000.pl1000SetInterval(self.handle, ctypes.byref(t),
+                                                    n, ctypes.byref(cnls), nc)
+        assert_pico_ok(self.last_status)
+        self.channels = channels
+        self.points = n.value
+        self.record_us = t.value
+        if self.points != ppc:
+            self.logger.warning('PicoLog: number of points corrected from %s to %s',
+                                ppc, self.points)
+        if self.record_us != record_time_mks:
+            self.logger.warning('PicoLog: record time corrected from %s to %s mks',
+                                record_time_mks, self.record_us)
+        self.sampling = float(sm)
+        self.logger.debug('\n             PicoLog Timing: %s channels %s; \n             sampling %s mks; %s points; record duration %s mks',
+                          len(self.channels), self.channels, int(self.sampling), self.points, self.record_us)
+        # create and fill arrays for data and timing
+        self.data = np.empty((len(self.channels), self.points), dtype=np.uint16, order='F')
+        self.times = np.empty(self.data.shape, dtype=np.float32)
+        self.t = np.linspace(0.0, (self.points - 1) * self.sampling, self.points, dtype=np.float32)
+        # correct timing for channels
+        for i in range(len(self.channels)):
+            self.times[i, :] = self.t + (i * self.sampling / len(self.channels))
+        return True
+    
     def start_recording(self, n_values=None, mode="BM_SINGLE"):
         # start data recording
         self.assert_open()
@@ -374,7 +425,7 @@ class PicoLog1000:
             raise
 
 
-    def set_trigger(self, enabled=0, channel="PL1000_CHANNEL_1", edge=0,
+    def set_trigger(self, enabled=0, channel: int|str ="PL1000_CHANNEL_1", edge=0,
                     threshold=2048, hysteresis=100, delay_percent=10.0,
                     auto_trigger=False, auto_ms=1000):
         self.assert_open()
@@ -409,11 +460,12 @@ class PicoLog1000:
             return
         if self.last_status != pl1000.PICO_STATUS['PICO_NOT_FOUND']:
             return
-        self.reconnect_count -= 1
-        if self.reconnect_count > 0:
-            return
+        # self.reconnect_count -= 1
+        # if self.reconnect_count > 0:
+            # return
         if time.time() - self.reconnect_timeout < 0.0:
             return
+        self.reconnect_timeout = time.time() + 5.0
         try:
             status1 = pl1000.pl1000Stop(self.handle)
             status2 = pl1000.pl1000CloseUnit(self.handle)
@@ -423,11 +475,10 @@ class PicoLog1000:
                              self.trigger_threshold, self.trigger_hysteresis, self.trigger_delay,
                              self.trigger_auto, self.trigger_ms)
             self.reconnect_count = 3
-            self.reconnect_timeout = time.time() + 5.0
+            self.opened = True
         except KeyboardInterrupt:
             raise
         except:
-            self.reconnect_timeout = time.time() + 5.0
             self.opened = False
 
 
@@ -470,20 +521,92 @@ class PicoLog1000:
 #         self.last_status = pl1000.PICO_STATUS['PICO_OK']
 #         return time.time() - t0
 #
+import math
+
+
+def to_fraction(
+    x: float,
+    max_denominator: int = 1_000_000,
+    tol: float = 1e-12,
+) -> tuple[int, int]:
+    if not math.isfinite(x):
+        raise ValueError("x must be finite")
+    if max_denominator < 1:
+        raise ValueError("max_denominator must be >= 1")
+
+    sign = -1 if x < 0 else 1
+    target = abs(x)
+    val = target
+
+    p_prev, p_curr = 0, 1
+    q_prev, q_curr = 1, 0
+
+    while True:
+        a = math.floor(val)
+        p_next = a * p_curr + p_prev
+        q_next = a * q_curr + q_prev
+
+        if q_next > max_denominator:
+            k = (max_denominator - q_prev) // q_curr
+            p_sem = k * p_curr + p_prev
+            q_sem = k * q_curr + q_prev
+            if q_sem > 0 and abs(target - p_sem / q_sem) < abs(target - p_curr / q_curr):
+                return sign * p_sem, q_sem
+            return sign * p_curr, q_curr
+
+        p_prev, p_curr = p_curr, p_next
+        q_prev, q_curr = q_curr, q_next
+
+        rem = val - a
+        if rem <= tol or abs(target - p_curr / q_curr) <= tol:
+            return sign * p_curr, q_curr
+
+        val = 1.0 / rem
+
 
 if __name__ == "__main__":
     pl = PicoLog1000()
     pl.open()
     channel_points = 1000
     channel_record_us = 200000
-    pl.set_timing([1, 2, 3, 4], channel_points, channel_record_us)
+    # pl.set_timing([1, 2, 3, 4], channel_points, channel_record_us)
+    pl.set_timing_2([1, 2, 3, 4], channel_points, 20)
     pl.set_trigger(0, 1, 0, threshold=1024, delay_percent=-50.0)
     t0 = time.time()
     pl.start_recording()
     pl.wait_result()
     pl.read()
-    pl.close()
     print('Reading completed in', time.time() - t0, 'seconds')
+
+    # channels  = [1]
+    # nc = len(channels)
+    # cnls = (ctypes.c_int16 * nc)()
+    # for i in range(nc):
+    #     cnls[i] = channels[i]
+    # for i1 in range(20, 100, 1):
+    #     # i1 -> sampling, 0.5*mks
+    #     for i2 in range(10000, 10100, 1):
+    #         # i2 -> number of points
+    #         # nn = ctypes.c_uint32(1000)
+    #         # tt = ctypes.c_uint32(1000)
+    #         # status = pl1000.pl1000SetInterval(pl.handle, ctypes.byref(tt),
+    #                 # nn, ctypes.byref(cnls), nc)
+    #         # t0 = i1 * i2 // 2
+    #         t0 = -(-i1 * i2 // 2)
+    #         n0 = i2
+    #         t1 = ctypes.c_uint32(t0)
+    #         n1 = ctypes.c_uint32(n0)
+    #         status = pl1000.pl1000SetInterval(pl.handle, ctypes.byref(t1),
+    #                 n1, ctypes.byref(cnls), nc)
+    #         n2 = n1.value
+    #         t2 = t1.value
+    #         if t0 != t2 or n0 != n2:
+    #             print('t= ', t0, t2, ';  n= ', n0, n2)
+
+
+    pl.close()
+
+    # exit(0)
 
     import matplotlib.pyplot as plt
 
