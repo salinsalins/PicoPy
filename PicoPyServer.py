@@ -876,6 +876,19 @@ class PicoPyServer(TangoServerPrototype):
             self.warning(msg)
             return numpy.zeros((0, 0), dtype=numpy.float32)
 
+    def aling_timings(self, channels=[1], points_per_channel=1000, record_time_mks=None, sampling_mks=None):
+        nc = len(channels)
+        total_points = points_per_channel * nc
+        if sampling_mks is not None:
+            record_time_mks = total_points * sampling_mks
+        else:
+            if record_time_mks is not None:
+                sampling_mks = record_time_mks / total_points
+            else:
+                self.error('Unset parameter')
+                return total_points * 10, 10
+        return record_time_mks, sampling_mks
+
     # ***********************************************************
     #   Commands
     #
