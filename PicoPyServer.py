@@ -60,8 +60,8 @@ def list_from_str(input_str, max_channels=MAX_ADC_CHANNELS):
         try:
             ival = int(item)
             if not isinstance(item, bool) and 1 <= ival <= max_channels:
-                if len(channels) <= max_items:
-                    channels.append(item)
+                if len(channels) < max_items and ival not in channels:
+                    channels.append(ival)
         except:
             pass 
     return channels
@@ -540,6 +540,12 @@ class PicoPyServer(TangoServerPrototype):
         return True
 
     def delete_device(self):
+        if not hasattr(self, 'picolog') or self.picolog is None:
+            self.record_initiated = False
+            self.data_ready_value = False
+            self.set_state(DevState.DISABLE)
+            self.set_status('PicoLog has been deleted')
+            return
         try:
             self.picolog.stop()
         except KeyboardInterrupt:
@@ -1101,7 +1107,10 @@ class PicoPyServer(TangoServerPrototype):
         try:
             self.assert_picolog_open()
             if self.picolog.ready():
-                self.picolog.read()
+                if not self.picolog.read():
+                    self.set_state(DevState.FAULT)
+                    self.set_status('Data read error')
+                    return None
                 self.record_initiated = False
                 self.data_ready_value = True
                 self.info('%s Data has been read' % self.device_name)

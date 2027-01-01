@@ -1,6 +1,5 @@
 /.idea/
 *.code-workspace
-/.vscode/
 __*__/
 *.pyc
 *_rc.py

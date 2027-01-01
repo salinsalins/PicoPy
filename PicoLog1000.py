@@ -13,7 +13,7 @@ if os.path.realpath('../TangoUtils') not in sys.path: sys.path.append(os.path.re
 from config_logger import config_logger
 from log_exception import log_exception
 from picosdk.constants import PICO_STATUS
-from picosdk.errors import ClosedDeviceError, ArgumentOutOfRangeError, PicoSDKCtypesError
+from picosdk.errors import ClosedDeviceError, PicoSDKCtypesError
 from picosdk.pl1000 import pl1000
 from picosdk.functions import assert_pico_ok
 
@@ -192,6 +192,9 @@ class PicoLog1000:
         if nc <= 0 or nc > 16:
             self.logger.warning('Channels can not be < 1 or > 16')
             return flag, n_channels, points_per_channel, total_record_time
+        if points_per_channel <= 0:
+            self.logger.warning('Points per channel must be greater than zero')
+            return False, n_channels, points_per_channel, total_record_time
         total_points = nc * points_per_channel
         if total_points > MAX_CAPTURE_SIZE:
             self.logger.error('Too many points requested - truncated fo %s' % MAX_CAPTURE_SIZE)
@@ -220,6 +223,12 @@ class PicoLog1000:
         nc = len(channels)
         if nc <= 0 or nc > 16:
             self.logger.error('Cannot be 0 or less channels')
+            return None, cp, cr
+        if cp <= 0:
+            self.logger.error('Points per channel must be greater than zero')
+            return None, cp, cr
+        if cr <= 0:
+            self.logger.error('Channel record time must be greater than zero')
             return None, cp, cr
         total_points = nc * cp
         if total_points > MAX_CAPTURE_SIZE:
@@ -256,7 +265,7 @@ class PicoLog1000:
             self.logger.warning('PicoLog: channel record time corrected from %s to %s us',
                                 cr, self.record_us)
             cr = t_us.value
-        self.sampling = self.record_us / self.points
+        self.sampling = self.record_us / self.points / 1000.0
         self.logger.debug('\n             PicoLog Timing: %s channels %s; \n             sampling %s mks; %s points; record duration %s mks',
                           len(self.channels), self.channels, self.sampling, self.points, self.record_us)
         # create and fill arrays for data and timing
@@ -281,6 +290,12 @@ class PicoLog1000:
         nc = len(channels)
         if nc <= 0 or nc > 16:
             self.logger.error('Incorrect number of channels')
+            return False
+        if ppc <= 0:
+            self.logger.error('Points per channel must be greater than zero')
+            return False
+        if sm <= 0:
+            self.logger.error('Sampling must be greater than zero')
             return False
         total_points = nc * ppc
         if total_points > MAX_CAPTURE_SIZE:
@@ -312,7 +327,7 @@ class PicoLog1000:
         if self.record_us != record_time_mks:
             self.logger.warning('PicoLog: record time corrected from %s to %s mks',
                                 record_time_mks, self.record_us)
-        self.sampling = float(sm)
+        self.sampling = float(sm) / 1000.0
         self.logger.debug('\n             PicoLog Timing: %s channels %s; \n             sampling %s mks; %s points; record duration %s mks',
                           len(self.channels), self.channels, int(self.sampling), self.points, self.record_us)
         # create and fill arrays for data and timing
@@ -393,9 +408,12 @@ class PicoLog1000:
 
     def read(self, wait=0.0):
         if wait > 0.0:
-            self.wait_result(wait)
-        if not self.ready():
+            ready = self.wait_result(wait)
+        else:
+            ready = self.ready()
+        if not ready:
             self.logger.warning('PicoLog: read - device is not ready')
+            return False
         overflow = ctypes.c_uint16()
         trigger = ctypes.c_uint32()
         n = ctypes.c_uint32(self.points)
@@ -407,10 +425,19 @@ class PicoLog1000:
         self.trigger = trigger.value
         if self.points != n.value:
             self.logger.warning('PicoLog: data partial reading %s of %s', n.value, self.points)
+        return True
 
     def close(self):
-        self.last_status = pl1000.pl1000CloseUnit(self.handle)
-        assert_pico_ok(self.last_status)
+        if not self.opened or self.handle is None:
+            self.opened = False
+            self.handle = None
+            return
+        try:
+            self.last_status = pl1000.pl1000CloseUnit(self.handle)
+            assert_pico_ok(self.last_status)
+        finally:
+            self.opened = False
+            self.handle = None
 
     def stop(self):
         self.assert_open()
