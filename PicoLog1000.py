@@ -234,17 +234,15 @@ class PicoLog1000:
         if total_points > MAX_CAPTURE_SIZE:
             cp = MAX_CAPTURE_SIZE // nc
             total_points = nc * cp
-            self.logger.warning('Too many points requested - truncated to %s' % total_points)
+            self.logger.warning('Too many points requested - truncated to %s' % cp)
         interval = cr // total_points
-        cr = total_points * interval
         if (total_points <= US_LIMIT and interval < 1) or (total_points > US_LIMIT and interval < 10):
             if total_points <= US_LIMIT:
                 interval = 1
             else:
                 interval = 10
-            self.logger.warning('Requested recording is too fast - interval corrected to %s us', interval)
-            cr = total_points * interval
-        self.logger.debug('Correrced value of parameters nc=%s cp=%s cr=%s', nc, cp, cr)
+            self.logger.warning('Requested recording is too fast - sampling corrected to %s us', interval)
+        cr = total_points * interval
         self.assert_open()
         cnls = (ctypes.c_int16 * nc)()
         for i in range(nc):
